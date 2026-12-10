@@ -1,0 +1,86 @@
+openapi: 3.1.0
+info:
+  title: Смета небольшого проекта
+  version: 1.0.0
+  description: API для расчёта стоимости проекта по работам и материалам.
+servers:
+  - url: http://localhost:8000
+    description: Локальный адрес API; при удалённом запуске укажите адрес Ubuntu-сервера с HTTPS.
+paths:
+  /health:
+    get:
+      tags: [Сервис]
+      summary: Проверить состояние сервиса
+      responses:
+        '200':
+          description: Сервис работает
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, example: ok }
+  /api/v1/estimates/calculate:
+    post:
+      tags: [Смета]
+      summary: Рассчитать смету проекта
+      description: Умножает количество на цену каждой позиции и суммирует результаты.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EstimateRequest' }
+            example:
+              project_name: Ремонт комнаты
+              items:
+                - { name: Краска, quantity: 2, unit_price: '1250.50' }
+                - { name: Работа мастера, quantity: 3, unit_price: '800.00' }
+      responses:
+        '200':
+          description: Рассчитанная смета
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/EstimateResult' }
+              example:
+                project_name: Ремонт комнаты
+                items:
+                  - { name: Краска, quantity: 2, unit_price: '1250.50', line_total: '2501.00' }
+                  - { name: Работа мастера, quantity: 3, unit_price: '800.00', line_total: '2400.00' }
+                total: '4901.00'
+        '422':
+          description: Некорректные данные (например, отрицательная цена или пустой список)
+components:
+  schemas:
+    EstimateItemInput:
+      type: object
+      required: [name, quantity, unit_price]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120, example: Краска }
+        quantity: { type: integer, minimum: 1, example: 2 }
+        unit_price: { type: string, pattern: '^\\d+(\\.\\d{1,2})?$', example: '1250.50' }
+    EstimateRequest:
+      type: object
+      required: [project_name, items]
+      properties:
+        project_name: { type: string, minLength: 1, maxLength: 120 }
+        items:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items: { $ref: '#/components/schemas/EstimateItemInput' }
+    EstimateItemResult:
+      allOf:
+        - { $ref: '#/components/schemas/EstimateItemInput' }
+        - type: object
+          required: [line_total]
+          properties:
+            line_total: { type: string, example: '2501.00' }
+    EstimateResult:
+      type: object
+      required: [project_name, items, total]
+      properties:
+        project_name: { type: string }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/EstimateItemResult' }
+        total: { type: string, example: '4901.00' }

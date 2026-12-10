@@ -1,0 +1,1 @@
+"""Artist Events API package."""
